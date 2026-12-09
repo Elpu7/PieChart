@@ -10,7 +10,7 @@
     "issues": "https://github.com/Elpu7/PieChart/issues",
     "sources": "https://github.com/Elpu7/PieChart"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "icon": "assets/piechart/icon.png",
   "environment": "client",
   "entrypoints": {
