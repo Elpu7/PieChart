@@ -73,12 +73,12 @@ public final class PiechartEditScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         renderPreviewSurface(graphics);
         PiechartRenderer.renderConfiguredPieChart(Minecraft.getInstance(), graphics);
         renderPreviewHeader(graphics);
         renderControlsText(graphics);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     private void renderControlsText(GuiGraphicsExtractor graphics) {
