@@ -8,6 +8,10 @@ It also includes an editor mode where you can move and scale the pie chart on sc
   <img alt="Quilt supported" height="56" src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/supported/quilt_vector.svg">
 </p>
 
+<p align="center">
+  <a href="https://github.com/Elpu7/PieChart/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/Elpu7/PieChart/actions/workflows/ci.yml/badge.svg"></a>
+</p>
+
 ## Features
 
 - Toggle the debug pie chart with a configurable keybind
