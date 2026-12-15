@@ -10,6 +10,10 @@ public final class PiechartState {
         return modKeyPieChartVisible;
     }
 
+    public static boolean useCustomChart(boolean debugOverlay, boolean editing) {
+        return editing || (modKeyPieChartVisible && !debugOverlay);
+    }
+
     public static void toggleModKeyPieChart() {
         modKeyPieChartVisible = !modKeyPieChartVisible;
     }

@@ -1,52 +1,49 @@
 package dev.elpu7.piechart.client;
 
+import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class PiechartRenderer {
-    public static final int BASE_WIDTH = 260;
-    public static final int BASE_HEIGHT = 170;
-    public static final int RIGHT_MARGIN = 10;
-
     private PiechartRenderer() {
     }
 
-    public static void renderConfiguredPieChart(Minecraft client, GuiGraphicsExtractor graphics) {
-        PiechartConfig config = PiechartConfigManager.getConfig();
-        Placement placement = placement(config, graphics.guiWidth(), graphics.guiHeight());
-        float scale = (float)placement.scale();
-        float baseX = graphics.guiWidth() - BASE_WIDTH - RIGHT_MARGIN;
-        float baseY = graphics.guiHeight() - BASE_HEIGHT;
+    public static void renderConfiguredPieChart(Minecraft client) {
+        renderConfiguredPieChart(client, null);
+    }
 
-        graphics.pose().pushMatrix();
-        try {
-            graphics.pose().translate((float)placement.x(), (float)placement.y());
-            graphics.pose().scale(scale, scale);
-            graphics.pose().translate(-baseX, -baseY);
-            client.getDebugOverlay().getProfilerPieChart().extractRenderState(
-                graphics,
-                graphics.guiWidth(),
-                graphics.guiHeight()
-            );
-        } finally {
-            graphics.pose().popMatrix();
+    static boolean renderConfiguredPieChart(Minecraft client, Consumer<PiechartLayout> preview) {
+        ChartGraphics graphics = new ChartGraphics(client, preview);
+        client.getDebugOverlay().getProfilerPieChart().extractRenderState(
+            graphics, graphics.guiWidth(), graphics.guiHeight());
+        return graphics.positioned;
+    }
+
+    // Only the profiler draws into this extractor. Its first fill is the background,
+    // already sized by vanilla for the current number of rows and wrapped title.
+    private static final class ChartGraphics extends GuiGraphicsExtractor {
+        private final Consumer<PiechartLayout> preview;
+        private boolean positioned;
+
+        ChartGraphics(Minecraft client, Consumer<PiechartLayout> preview) {
+            super(client, client.gameRenderer.gameRenderState().guiRenderState, 0, 0);
+            this.preview = preview;
         }
-    }
 
-    static double maxScaleForViewport(int width, int height) {
-        return Math.min(PiechartConfig.MAX_SCALE,
-            Math.min(width / (double)BASE_WIDTH, height / (double)BASE_HEIGHT));
-    }
-
-    static Placement placement(PiechartConfig config, int width, int height) {
-        double scale = Math.min(config.getScale(), Math.max(0.01D, maxScaleForViewport(width, height)));
-        double x = Math.clamp(width - BASE_WIDTH - RIGHT_MARGIN + config.getOffsetX(),
-            0.0D, Math.max(0.0D, width - BASE_WIDTH * scale));
-        double y = Math.clamp(height - BASE_HEIGHT + config.getOffsetY(),
-            0.0D, Math.max(0.0D, height - BASE_HEIGHT * scale));
-        return new Placement(scale, x, y);
-    }
-
-    record Placement(double scale, double x, double y) {
+        @Override
+        public void fill(int left, int top, int right, int bottom, int color) {
+            if (!positioned) {
+                positioned = true;
+                var layout = new PiechartLayout(guiWidth(), guiHeight(), right - left, bottom - top);
+                if (preview != null) {
+                    preview.accept(layout);
+                }
+                var placement = layout.placement(PiechartConfigManager.getConfig());
+                pose().translate((float) placement.x(), (float) placement.y());
+                pose().scale((float) placement.scale(), (float) placement.scale());
+                pose().translate(-left, -top);
+            }
+            super.fill(left, top, right, bottom, color);
+        }
     }
 }

@@ -3,8 +3,6 @@ package dev.elpu7.piechart.client;
 public final class PiechartConfig {
     public static final double MIN_SCALE = 0.35D;
     public static final double MAX_SCALE = 2.0D;
-    public static final double MIN_OFFSET = -800.0D;
-    public static final double MAX_OFFSET = 800.0D;
     public static final double DEFAULT_SCALE = 1.0D;
 
     private double offsetX;
@@ -16,7 +14,7 @@ public final class PiechartConfig {
     }
 
     public void setOffsetX(double offsetX) {
-        this.offsetX = clamp(offsetX, MIN_OFFSET, MAX_OFFSET, 0.0D);
+        this.offsetX = Double.isFinite(offsetX) ? offsetX : 0.0D;
     }
 
     public double getOffsetY() {
@@ -24,7 +22,7 @@ public final class PiechartConfig {
     }
 
     public void setOffsetY(double offsetY) {
-        this.offsetY = clamp(offsetY, MIN_OFFSET, MAX_OFFSET, 0.0D);
+        this.offsetY = Double.isFinite(offsetY) ? offsetY : 0.0D;
     }
 
     public double getScale() {

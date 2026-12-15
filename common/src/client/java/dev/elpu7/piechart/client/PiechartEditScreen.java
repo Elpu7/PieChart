@@ -29,6 +29,8 @@ public final class PiechartEditScreen extends Screen {
     private final PiechartConfig config;
     private DoubleSliderWidget scaleSlider;
 
+    private PiechartLayout layout;
+    private boolean dirty;
     private boolean draggingChart;
     private double dragLastX;
     private double dragLastY;
@@ -41,7 +43,9 @@ public final class PiechartEditScreen extends Screen {
 
     @Override
     protected void init() {
-        keepChartOnScreen();
+        // Until the first profiling sample, use the usual seven-row preview.
+        layout = new PiechartLayout(width, height, 270, 202);
+        draggingChart = false;
         int footerX = footerLeftX();
 
         scaleSlider = addRenderableWidget(new DoubleSliderWidget(
@@ -50,10 +54,9 @@ public final class PiechartEditScreen extends Screen {
             BUTTON_WIDTH,
             20,
             PiechartConfig.MIN_SCALE,
-            Math.max(PiechartConfig.MIN_SCALE + 0.01D,
-                PiechartRenderer.maxScaleForViewport(this.width, this.height)),
+            PiechartConfig.MAX_SCALE,
             0.01D,
-            config.getScale(),
+            layout.placement(config).scale(),
             value -> Component.translatable("screen.piechart.scale_slider", formatScale(value)),
             null,
             this::scaleAroundChartCenter
@@ -62,8 +65,8 @@ public final class PiechartEditScreen extends Screen {
 
         addRenderableWidget(Button.builder(Component.translatable("screen.piechart.reset"), button -> {
             config.reset();
-            keepChartOnScreen();
-            scaleSlider.syncFromValue(config.getScale());
+            dirty = true;
+            scaleSlider.syncFromValue(layout.placement(config).scale());
             ElibConfigNotifications.reset();
         }).bounds(footerX, buttonY, BUTTON_WIDTH, 20).build());
 
@@ -74,8 +77,16 @@ public final class PiechartEditScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
-        renderPreviewSurface(graphics);
-        PiechartRenderer.renderConfiguredPieChart(Minecraft.getInstance(), graphics);
+        boolean rendered = PiechartRenderer.renderConfiguredPieChart(minecraft, measured -> {
+            if (!layout.equals(measured)) {
+                layout = measured;
+                scaleSlider.syncFromValue(layout.placement(config).scale());
+            }
+            renderPreviewSurface(graphics);
+        });
+        if (!rendered) {
+            renderPreviewSurface(graphics);
+        }
         renderPreviewHeader(graphics);
         renderControlsText(graphics);
         super.extractRenderState(graphics);
@@ -121,13 +132,17 @@ public final class PiechartEditScreen extends Screen {
         graphics.outline(bounds.x(), bounds.y(),
             bounds.right() - bounds.x(), bounds.bottom() - bounds.y(),
             draggingChart ? 0xFFFFFFFF : BORDER_COLOR);
-        graphics.text(
-            this.font,
-            Component.translatable("screen.piechart.preview"),
-            bounds.x() + 10,
-            bounds.y() + 7,
-            0xFFFFFFFF
-        );
+        var placement = layout.placement(config);
+        int headerY = bounds.y();
+        if (placement.y() - headerY < PREVIEW_HEADER_HEIGHT) {
+            // Move the label below the chart at the top edge. A full-height chart has no spare row.
+            headerY = bounds.bottom() - PREVIEW_HEADER_HEIGHT;
+            if (headerY < placement.y() + layout.height() * placement.scale()) {
+                return;
+            }
+        }
+        graphics.text(font, Component.translatable("screen.piechart.preview"),
+            bounds.x() + 10, headerY + 7, 0xFFFFFFFF);
     }
 
     private int footerLeftX() {
@@ -162,9 +177,8 @@ public final class PiechartEditScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
         if (draggingChart) {
-            config.setOffsetX(config.getOffsetX() + event.x() - dragLastX);
-            config.setOffsetY(config.getOffsetY() + event.y() - dragLastY);
-            keepChartOnScreen();
+            layout.move(config, event.x() - dragLastX, event.y() - dragLastY);
+            dirty = true;
             dragLastX = event.x();
             dragLastY = event.y();
             return true;
@@ -182,9 +196,8 @@ public final class PiechartEditScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (isInsidePreviewSurface(mouseX, mouseY) && verticalAmount != 0.0D) {
-            double newScale = Math.round((currentPlacement().scale() + verticalAmount * 0.05D) * 100.0D) / 100.0D;
+            double newScale = Math.round((layout.placement(config).scale() + verticalAmount * 0.05D) * 100.0D) / 100.0D;
             scaleAround(newScale, mouseX, mouseY);
-            scaleSlider.syncFromValue(config.getScale());
             return true;
         }
 
@@ -198,76 +211,28 @@ public final class PiechartEditScreen extends Screen {
     }
 
     private PreviewBounds previewBounds() {
-        PiechartRenderer.Placement placement = currentPlacement();
-        int previewX = previewX(placement);
-        int previewY = previewY(placement);
-        int previewWidth = previewWidth(placement);
-        int previewHeight = previewHeight(placement);
-
+        var placement = layout.placement(config);
+        int right = (int) Math.ceil(placement.x() + layout.width() * placement.scale());
+        int bottom = (int) Math.ceil(placement.y() + layout.height() * placement.scale());
         return new PreviewBounds(
-            Math.max(0, previewX - PREVIEW_SIDE_PADDING),
-            Math.max(0, previewY - previewTopPadding(placement)),
-            Math.min(this.width, previewX + previewWidth + PREVIEW_SIDE_PADDING),
-            Math.min(this.height, previewY + previewHeight + PREVIEW_SIDE_PADDING)
+            Math.max(0, (int) placement.x() - PREVIEW_SIDE_PADDING),
+            Math.max(0, (int) placement.y() - PREVIEW_HEADER_HEIGHT - PREVIEW_SIDE_PADDING),
+            Math.min(width, right + PREVIEW_SIDE_PADDING),
+            Math.min(height, bottom + PREVIEW_SIDE_PADDING)
         );
     }
 
-    private static int previewTopPadding(PiechartRenderer.Placement placement) {
-        return PREVIEW_HEADER_HEIGHT + 24 + (int)Math.ceil(40.0D * placement.scale());
-    }
-
     private void scaleAroundChartCenter(double scale) {
-        PiechartRenderer.Placement placement = currentPlacement();
-        scaleAround(scale,
-            placement.x() + PiechartRenderer.BASE_WIDTH * placement.scale() / 2.0D,
-            placement.y() + PiechartRenderer.BASE_HEIGHT * placement.scale() / 2.0D);
+        var placement = layout.placement(config);
+        scaleAround(scale, placement.x() + layout.width() * placement.scale() / 2,
+            placement.y() + layout.height() * placement.scale() / 2);
     }
 
     private void scaleAround(double requestedScale, double anchorX, double anchorY) {
-        PiechartRenderer.Placement before = currentPlacement();
-        double maxScale = Math.max(PiechartConfig.MIN_SCALE,
-            PiechartRenderer.maxScaleForViewport(this.width, this.height));
-        double scale = Math.clamp(requestedScale, PiechartConfig.MIN_SCALE, maxScale);
-        if (scale == before.scale()) {
-            return;
-        }
-
-        double chartX = (anchorX - before.x()) / before.scale();
-        double chartY = (anchorY - before.y()) / before.scale();
-        config.setScale(scale);
-        config.setOffsetX(anchorX - chartX * scale
-            - (this.width - PiechartRenderer.BASE_WIDTH - PiechartRenderer.RIGHT_MARGIN));
-        config.setOffsetY(anchorY - chartY * scale - (this.height - PiechartRenderer.BASE_HEIGHT));
-        keepChartOnScreen();
-    }
-
-    private void keepChartOnScreen() {
-        PiechartRenderer.Placement placement = currentPlacement();
-        config.setScale(placement.scale());
-        config.setOffsetX(placement.x() - (this.width - PiechartRenderer.BASE_WIDTH - PiechartRenderer.RIGHT_MARGIN));
-        config.setOffsetY(placement.y() - (this.height - PiechartRenderer.BASE_HEIGHT));
-    }
-
-    private PiechartRenderer.Placement currentPlacement() {
-        return PiechartRenderer.placement(config, this.width, this.height);
-    }
-
-    private int previewX(PiechartRenderer.Placement placement) {
-        return Math.clamp((int)Math.round(placement.x()),
-            0, Math.max(0, this.width - previewWidth(placement)));
-    }
-
-    private int previewY(PiechartRenderer.Placement placement) {
-        return Math.clamp((int)Math.round(placement.y()),
-            0, Math.max(0, this.height - previewHeight(placement)));
-    }
-
-    private static int previewWidth(PiechartRenderer.Placement placement) {
-        return (int)Math.ceil(PiechartRenderer.BASE_WIDTH * placement.scale());
-    }
-
-    private static int previewHeight(PiechartRenderer.Placement placement) {
-        return (int)Math.ceil(PiechartRenderer.BASE_HEIGHT * placement.scale());
+        double previous = config.getScale();
+        layout.zoom(config, requestedScale, anchorX, anchorY);
+        dirty |= config.getScale() != previous;
+        scaleSlider.syncFromValue(layout.placement(config).scale());
     }
 
     private record PreviewBounds(int x, int y, int right, int bottom) {
@@ -280,7 +245,7 @@ public final class PiechartEditScreen extends Screen {
 
     @Override
     public void removed() {
-        if (!PiechartConfigManager.save()) {
+        if (dirty && !PiechartConfigManager.save()) {
             Minecraft client = Minecraft.getInstance();
             if (client.player != null) {
                 client.player.sendOverlayMessage(Component.translatable("message.piechart.config_save_failed"));

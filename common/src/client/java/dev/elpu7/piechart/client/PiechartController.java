@@ -53,16 +53,11 @@ public final class PiechartController {
 
         if (client.level == null || client.player == null) {
             PiechartState.hide();
-            client.getDebugOverlay().getProfilerPieChart().setPieChartResults(null);
             return;
         }
 
         while (toggleDebugProfilerKey.consumeClick()) {
             PiechartState.toggleModKeyPieChart();
-
-            if (!PiechartState.isModKeyPieChartVisible()) {
-                client.getDebugOverlay().getProfilerPieChart().setPieChartResults(null);
-            }
         }
 
         while (openEditModeKey.consumeClick()) {
