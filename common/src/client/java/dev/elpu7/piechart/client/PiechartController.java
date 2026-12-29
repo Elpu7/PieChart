@@ -26,7 +26,7 @@ public final class PiechartController {
         toggleDebugProfilerKey = new KeyMapping(
             "key.piechart.toggle_debug_profiler",
             InputConstants.Type.KEYBOARD,
-            InputConstants.KEY_F8,
+            InputConstants.KEY_F6,
             category
         );
         return toggleDebugProfilerKey;
