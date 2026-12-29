@@ -23,8 +23,11 @@ It also includes an editor mode where you can move and scale the pie chart on sc
 
 ## Default keybinds
 
-- `F8` - Toggle pie chart
+- `F6` - Toggle pie chart
 - `F7` - Open pie chart editor
+
+Updating preserves your saved keybinds, including an old `F8` binding. To switch
+to the new default, reset only the PieChart toggle in Minecraft's Key Binds menu.
 
 ## Requirements
 
@@ -42,3 +45,21 @@ It also includes an editor mode where you can move and scale the pie chart on sc
 
 - [Elib](https://modrinth.com/mod/elib)
 - [Mod Menu](https://modrinth.com/mod/modmenu) (optional)
+
+## Verifying JAR provenance
+
+Sign in with `gh auth login`, extract the JAR if it was downloaded in a CI
+artifact ZIP, and run:
+
+```sh
+gh attestation verify path/to/piechart.jar --repo Elpu7/PieChart
+```
+
+For a Modrinth JAR, add
+`--signer-workflow Elpu7/PieChart/.github/workflows/release.yml` to verify its
+release workflow. Add `--source-digest <commit-sha>` to verify a specific commit.
+
+Maintainers can run **Modrinth Release** from GitHub Actions in **preview** mode.
+Select loaders that support the same Minecraft version, or run them separately.
+The workflow checks the Elib version configured in `gradle.properties` in Maven
+and on Modrinth for each selected loader and Minecraft version.
